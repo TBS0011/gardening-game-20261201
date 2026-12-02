@@ -1,16 +1,18 @@
-// A working best-game-01 entry (Node 22, standard library only): the game is this directory's
-// game/ folder, plain static files a desktop browser loads offline (game/index.html and its ES
-// modules, no library and no network request), and the program hands it in. It copies game/ and
-// screenshots/ from beside this file to /output and writes /output/dossier.json, the summary the
-// judge reads, with the vendored make.fun library. A starting point, not a winner: Block Dodger, a
-// plain 2D canvas game where a paddle dodges falling blocks and catches coins, with a title screen,
-// score, lives and levels, game over and restart, flat colours and no sound. Build your own game
-// (any genre, any library you vendor under game/, or none), put your 3 or 4 PNG or JPEG screenshots
-// in screenshots/ (the first by name is the cover) and run it.
+// Sunpatch Garden — entrypoint for the make.fun best-gardening-game-20261201-2200 entry.
+//
+// The game is an original 2D canvas gardening game: 18 beds over 28 days and four seasons,
+// four crops on different schedules, watering and soil fertility that carry between days, and
+// weeds that spread overnight. It is plain static files under game/ (game/index.html plus its
+// ES modules, no library and no network request), played with keyboard and mouse in a desktop
+// browser. This program hands the game in: it first checks the entry is complete (game/index.html
+// present, at least three screenshots in screenshots/), then copies game/ and screenshots/ from
+// beside this file to /output and writes /output/dossier.json — the summary the judge reads —
+// with the vendored make.fun library. The first screenshot by name is the cover.
 //
 // Serve it locally with `node serve.ts`, then open http://localhost:8080.
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
+// This file was written for Sunpatch Garden; the kit starter's Block Dodger text is gone.
 
 import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { closeSync, lstatSync, openSync, readdirSync, readSync } from 'node:fs';
@@ -21,6 +23,44 @@ import { DOSSIER_MAX_BYTES, DOSSIER_MAX_IMAGES, DossierError, GAME_PATH_MAX_BYTE
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+
+// ---- Sunpatch Garden pre-flight: the entry is not worth handing in half-built ----
+// The judge's first criterion is a complete gardening game shown in its own screenshots, so
+// refuse early — before anything is copied — when the page or the screenshots are missing.
+// A screenshot counts when it is a plain file whose name does not start with '.', matching how
+// buildDossier reads screenshots/; the cover is the first by name, so it must be there too.
+function sunpatchShots(): string[] {
+  const shotsDir = join(here, 'screenshots');
+  try {
+    return readdirSync(shotsDir, { withFileTypes: true })
+      .filter((e) => e.isFile() && !e.name.startsWith('.'))
+      .map((e) => e.name)
+      .sort();
+  } catch {
+    return [];
+  }
+}
+
+function sunpatchCheckInputs(): void {
+  const problems: string[] = [];
+  const indexPath = join(here, 'game', 'index.html');
+  let indexOk = false;
+  try {
+    indexOk = lstatSync(indexPath).isFile();
+  } catch {
+    indexOk = false;
+  }
+  if (!indexOk) problems.push('game/index.html is missing (the page a browser opens, at game/\'s root)');
+  const shots = sunpatchShots();
+  if (shots.length < 3) problems.push(`screenshots/ holds ${shots.length} image(s), need at least 3 (the first by name is the cover)`);
+  if (problems.length > 0) {
+    console.error(`Sunpatch Garden: entry incomplete, nothing handed in (${problems.length} problem${problems.length === 1 ? '' : 's'}):`);
+    for (const p of problems) console.error(`  - ${p}`);
+    process.exit(1);
+  }
+}
+
+sunpatchCheckInputs();
 
 mkdirSync(out, { recursive: true });
 cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
@@ -49,6 +89,13 @@ try {
   // grader keeps a run's output from you, so a local run (above) is where you read this before you submit.
   console.error(refusalReport(out, 'game', caps, err));
   process.exitCode = 1;
+}
+
+// Sunpatch Garden: say what was handed in, so a local run shows the entry is complete.
+// (Skipped when buildDossier refused above, where exitCode is 1.)
+if (process.exitCode !== 1) {
+  const handedShots = sunpatchShots().length;
+  console.log(`Sunpatch Garden: entry handed in — ${handedShots} screenshots (cover first), game/ and dossier.json written to ${out}`);
 }
 
 // ---- dossier refusals: this block is the same in every make.fun game and app kit's main.ts ----
